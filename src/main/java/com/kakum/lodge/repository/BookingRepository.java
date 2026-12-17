@@ -30,6 +30,12 @@ public class BookingRepository {
         return findAll().stream().filter(b -> b.getCabinId().equals(cabinId)).toList();
     }
 
+    public List<Booking> findOverlapping(Long cabinId, LocalDate checkIn, LocalDate checkOut) {
+        return findByCabinId(cabinId).stream()
+                .filter(b -> checkIn.isBefore(b.getCheckOut()) && checkOut.isAfter(b.getCheckIn()))
+                .toList();
+    }
+
     public Optional<Booking> findById(Long id) { return Optional.ofNullable(store.get(id)); }
 
     public Booking save(Booking b) {
