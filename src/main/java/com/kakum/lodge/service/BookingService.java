@@ -9,6 +9,7 @@ import com.kakum.lodge.exception.NotFoundException;
 import com.kakum.lodge.model.Booking;
 import com.kakum.lodge.model.BookingStatus;
 import com.kakum.lodge.model.Cabin;
+import com.kakum.lodge.repository.BookingEventRepository;
 import com.kakum.lodge.repository.BookingRepository;
 import com.kakum.lodge.repository.CabinRepository;
 import com.kakum.lodge.repository.IdempotencyRepository;
@@ -25,22 +26,27 @@ public class BookingService {
     private final BookingRepository bookings;
     private final CabinRepository cabins;
     private final IdempotencyRepository idempotencyKeys;
+    private final BookingEventRepository events;
     private final PricingPolicy pricing;
 
     // One lock around "check, then save", so two requests cannot both pass the overlap check.
     private final Object bookingLock = new Object();
 
     public BookingService(BookingRepository bookings, CabinRepository cabins,
-                          IdempotencyRepository idempotencyKeys, PricingPolicy pricing) {
+                          IdempotencyRepository idempotencyKeys, BookingEventRepository events,
+                          PricingPolicy pricing) {
         this.bookings = bookings;
         this.cabins = cabins;
         this.idempotencyKeys = idempotencyKeys;
+        this.events = events;
         this.pricing = pricing;
     }
 
     public List<BookingResponse> list(Long cabinId) {
         List<Booking> found = cabinId == null ? bookings.findAll() : bookings.findByCabinId(cabinId);
-        return found.stream().map(BookingService::toResponse).toList();
+        return found.stream()
+                .filter(b -> b.getStatus() != BookingStatus.CANCELLED)
+                .map(BookingService::toResponse).toList();
     }
 
     public BookingResponse get(Long id) { return toResponse(find(id)); }
@@ -52,7 +58,7 @@ public class BookingService {
         return toResponse(saved);
     }
 
-    // The new retry-safe booking flow.
+    // The retry-safe booking flow.
     public BookingResult book(Long cabinId, String idempotencyKey, CreateBookingRequest r) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new BadRequestException("The Idempotency-Key header is required");
@@ -66,7 +72,10 @@ public class BookingService {
                     throw new ConflictException("IDEMPOTENCY_KEY_REUSED",
                             "This Idempotency-Key was already used for a different request");
                 }
-                return new BookingResult(get(seen.get().bookingId()), true);
+                // Replay what happened, even if the booking was cancelled since.
+                Booking original = bookings.findById(seen.get().bookingId())
+                        .orElseThrow(() -> new NotFoundException("Booking not found"));
+                return new BookingResult(toResponse(original), true);
             }
 
             Cabin cabin = cabins.findById(cabinId)
@@ -83,6 +92,7 @@ public class BookingService {
             Booking saved = bookings.save(new Booking(null, cabinId, r.checkIn(), r.checkOut(),
                     r.guests(), r.guestName(), r.phone(),
                     BookingStatus.CONFIRMED, quote.nightlyRate(), quote.totalPrice()));
+            events.append(saved.getId(), BookingEventRepository.Type.CREATED, saved);
             idempotencyKeys.save(idempotencyKey,
                     new IdempotencyRepository.Entry(fingerprint, saved.getId()));
             return new BookingResult(toResponse(saved), false);
@@ -90,16 +100,25 @@ public class BookingService {
     }
 
     public BookingResponse update(Long id, BookingRequest r) {
-        find(id);
+        Booking existing = find(id);
         checkRequest(r);
+        // Keeps the status and the price the booking was made at.
         Booking saved = bookings.save(new Booking(id, r.cabinId(), r.checkIn(), r.checkOut(),
-                r.guests(), r.guestName(), r.phone()));
+                r.guests(), r.guestName(), r.phone(),
+                existing.getStatus(), existing.getNightlyRate(), existing.getTotalPrice()));
         return toResponse(saved);
     }
 
+    // "Delete" now cancels: the record and its price are kept, and the event is logged.
     public void delete(Long id) {
-        find(id);
-        bookings.deleteById(id);
+        synchronized (bookingLock) {
+            Booking existing = find(id);
+            Booking cancelled = bookings.save(new Booking(existing.getId(), existing.getCabinId(),
+                    existing.getCheckIn(), existing.getCheckOut(), existing.getGuests(),
+                    existing.getGuestName(), existing.getPhone(),
+                    BookingStatus.CANCELLED, existing.getNightlyRate(), existing.getTotalPrice()));
+            events.append(id, BookingEventRepository.Type.CANCELLED, cancelled);
+        }
     }
 
     private static String fingerprint(Long cabinId, CreateBookingRequest r) {
@@ -116,8 +135,11 @@ public class BookingService {
         }
     }
 
+    // A cancelled booking is treated as gone for readers, exactly as after the old hard delete.
     private Booking find(Long id) {
-        return bookings.findById(id).orElseThrow(() -> new NotFoundException("Booking " + id + " not found"));
+        return bookings.findById(id)
+                .filter(b -> b.getStatus() != BookingStatus.CANCELLED)
+                .orElseThrow(() -> new NotFoundException("Booking " + id + " not found"));
     }
 
     static BookingResponse toResponse(Booking b) {

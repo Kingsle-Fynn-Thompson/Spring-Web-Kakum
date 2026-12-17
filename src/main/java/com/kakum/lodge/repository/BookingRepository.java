@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import com.kakum.lodge.model.BookingStatus;
 
 @Repository
 public class BookingRepository {
@@ -32,6 +33,7 @@ public class BookingRepository {
 
     public List<Booking> findOverlapping(Long cabinId, LocalDate checkIn, LocalDate checkOut) {
         return findByCabinId(cabinId).stream()
+                .filter(b -> b.getStatus() != BookingStatus.CANCELLED)
                 .filter(b -> checkIn.isBefore(b.getCheckOut()) && checkOut.isAfter(b.getCheckIn()))
                 .toList();
     }
