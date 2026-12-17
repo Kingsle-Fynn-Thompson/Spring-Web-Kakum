@@ -1,5 +1,7 @@
 # Book-a-Cabin: API Design Note (one page)
 
+*Kakum Lodge. For review before any feature code is written.*
+
 **Goal:** a guest books a cabin for a date range. The API refuses clearly when the dates overlap, never creates a second booking when the same request arrives twice, and keeps history. The existing endpoints and their 14 tests stay exactly as they are.
 
 ## Endpoint
@@ -42,3 +44,5 @@ The server cannot tell a retry from a deliberate second booking by the booking d
 ## History and pricing
 
 New bookings carry a status (`CONFIRMED` or `CANCELLED`) and an append-only event log, so a disputed stay can be reconstructed. A booking also stores the nightly rate and total it was made at. The total comes from one replaceable pricing rule, so seasonal pricing later replaces that rule and does not change the endpoint, the retry logic or the overlap check.
+
+**Old endpoints and history:** `DELETE /api/bookings/{id}` keeps its responses (`204`, then `404` on a later `GET`), but it now marks the booking `CANCELLED`, keeps the record and appends a `CANCELLED` event, so a deleted booking can still be reconstructed. `PUT` is unchanged, so its overwrites are not logged. That is a known limit.
