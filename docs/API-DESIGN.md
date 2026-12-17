@@ -57,6 +57,6 @@ New bookings carry a status (`CONFIRMED` or `CANCELLED`) and an append-only even
 
 - **Availability (improvement):** `GET /api/cabins/{cabinId}/availability?from=&to=` returns `200` with `available`, the clashing `bookedRanges` (dates only) and a price `quote`; `404` for an unknown cabin; `400` for missing, badly formatted or backwards dates. It uses the same overlap rule as booking.
 - **Replay after cancellation:** a retry with the same key after the booking was cancelled returns `200` with the original booking and `status: CANCELLED`, so the client is told what actually happened.
-- **History:** creating and cancelling a booking each append an event (with a snapshot of the booking) to an append-only log. The log is not yet exposed through the API.
+- **History:** creating and cancelling a booking each append an event (with a snapshot of the booking) to an append-only log. `GET /api/bookings/{id}/history` returns the booking's current status and its events in order (`200`), including for cancelled bookings, and `404` if the booking never existed. Bookings made through the old `POST` have no `CREATED` event, and `PUT` changes are not logged.
 - **Old endpoints:** their responses gain a `status` field. Nothing else about them changes, except that `DELETE` now cancels and keeps the record.
 - **Reviewer questions:** the reviewer asked me to decide these myself. Decisions: one `409` status separated by a `code` field, `200` on a replay, and `DELETE` cancels and keeps the record.

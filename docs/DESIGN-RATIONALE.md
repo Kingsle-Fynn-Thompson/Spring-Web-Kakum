@@ -46,7 +46,7 @@ The check-in day counts and the check-out day does not. One guest can leave in t
 
 ## History is never lost
 
-A booking now has a status. `DELETE` marks it `CANCELLED` instead of erasing it. An append-only event log records `CREATED` and `CANCELLED` with a snapshot of the booking. A deleted booking can therefore still be reconstructed, including the price it was made at. A cancelled booking stops blocking its dates. A retry after a cancellation replays what actually happened (status `CANCELLED`), not a `404`.
+A booking now has a status. `DELETE` marks it `CANCELLED` instead of erasing it. An append-only event log records `CREATED` and `CANCELLED` with a snapshot of the booking. A deleted booking can therefore still be reconstructed, including the price it was made at. The front desk reads it with `GET /api/bookings/{id}/history`, which returns the current status and the events in order, and still works after cancellation. A cancelled booking stops blocking its dates. A retry after a cancellation replays what actually happened (status `CANCELLED`), not a `404`.
 
 ## Taking on seasonal pricing without a rewrite
 
@@ -61,6 +61,6 @@ Pricing sits behind one small interface, `PricingPolicy`, that returns a nightly
 - **In-memory storage:** bookings, keys and history are lost on restart. Keys never expire.
 - **One lock for one process:** several running copies would need a database constraint.
 - **The old `POST` and `PUT` are not guarded:** they can still create overlaps. I kept their contract unchanged on purpose.
-- **History is stored but not yet readable through the API.**
+- **History is partial:** events are logged for creation through the new endpoint and for cancellation, but not for `PUT` changes, and old-style bookings have no `CREATED` event.
 
-With more time I would add a database, key expiry, a history endpoint, an overlap check on the old endpoints behind a version change, and per-cabin locks.
+With more time I would add a database, key expiry, an overlap check on the old endpoints behind a version change, and per-cabin locks.
