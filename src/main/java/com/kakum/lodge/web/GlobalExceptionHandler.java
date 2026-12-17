@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -19,7 +20,10 @@ public class GlobalExceptionHandler {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ApiError(Instant timestamp, int status, String error, String message,
-                           Map<String, String> fields, String code) {}
+                           Map<String, String> fields,
+                           @Schema(description = "Machine-readable reason, present on some 409 responses",
+                                   allowableValues = {"CABIN_UNAVAILABLE", "IDEMPOTENCY_KEY_REUSED"})
+                           String code) {}
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> notFound(NotFoundException ex) {
