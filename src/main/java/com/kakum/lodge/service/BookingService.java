@@ -2,24 +2,40 @@ package com.kakum.lodge.service;
 
 import com.kakum.lodge.dto.BookingRequest;
 import com.kakum.lodge.dto.BookingResponse;
+import com.kakum.lodge.dto.CreateBookingRequest;
 import com.kakum.lodge.exception.BadRequestException;
+import com.kakum.lodge.exception.ConflictException;
 import com.kakum.lodge.exception.NotFoundException;
 import com.kakum.lodge.model.Booking;
+import com.kakum.lodge.model.BookingStatus;
+import com.kakum.lodge.model.Cabin;
 import com.kakum.lodge.repository.BookingRepository;
 import com.kakum.lodge.repository.CabinRepository;
+import com.kakum.lodge.repository.IdempotencyRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class BookingService {
 
+    public record BookingResult(BookingResponse booking, boolean replayed) {}
+
     private final BookingRepository bookings;
     private final CabinRepository cabins;
+    private final IdempotencyRepository idempotencyKeys;
+    private final PricingPolicy pricing;
 
-    public BookingService(BookingRepository bookings, CabinRepository cabins) {
+    // One lock around "check, then save", so two requests cannot both pass the overlap check.
+    private final Object bookingLock = new Object();
+
+    public BookingService(BookingRepository bookings, CabinRepository cabins,
+                          IdempotencyRepository idempotencyKeys, PricingPolicy pricing) {
         this.bookings = bookings;
         this.cabins = cabins;
+        this.idempotencyKeys = idempotencyKeys;
+        this.pricing = pricing;
     }
 
     public List<BookingResponse> list(Long cabinId) {
@@ -36,6 +52,43 @@ public class BookingService {
         return toResponse(saved);
     }
 
+    // The new retry-safe booking flow.
+    public BookingResult book(Long cabinId, String idempotencyKey, CreateBookingRequest r) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new BadRequestException("The Idempotency-Key header is required");
+        }
+        String fingerprint = fingerprint(cabinId, r);
+
+        synchronized (bookingLock) {
+            Optional<IdempotencyRepository.Entry> seen = idempotencyKeys.find(idempotencyKey);
+            if (seen.isPresent()) {
+                if (!seen.get().fingerprint().equals(fingerprint)) {
+                    throw new ConflictException("IDEMPOTENCY_KEY_REUSED",
+                            "This Idempotency-Key was already used for a different request");
+                }
+                return new BookingResult(get(seen.get().bookingId()), true);
+            }
+
+            Cabin cabin = cabins.findById(cabinId)
+                    .orElseThrow(() -> new NotFoundException("Cabin " + cabinId + " not found"));
+            if (!r.checkOut().isAfter(r.checkIn())) {
+                throw new BadRequestException("Check-out must be after check-in");
+            }
+            if (!bookings.findOverlapping(cabinId, r.checkIn(), r.checkOut()).isEmpty()) {
+                throw new ConflictException("CABIN_UNAVAILABLE",
+                        "Cabin " + cabinId + " is already booked for those dates");
+            }
+
+            PricingPolicy.Quote quote = pricing.quote(cabin, r.checkIn(), r.checkOut());
+            Booking saved = bookings.save(new Booking(null, cabinId, r.checkIn(), r.checkOut(),
+                    r.guests(), r.guestName(), r.phone(),
+                    BookingStatus.CONFIRMED, quote.nightlyRate(), quote.totalPrice()));
+            idempotencyKeys.save(idempotencyKey,
+                    new IdempotencyRepository.Entry(fingerprint, saved.getId()));
+            return new BookingResult(toResponse(saved), false);
+        }
+    }
+
     public BookingResponse update(Long id, BookingRequest r) {
         find(id);
         checkRequest(r);
@@ -47,6 +100,11 @@ public class BookingService {
     public void delete(Long id) {
         find(id);
         bookings.deleteById(id);
+    }
+
+    private static String fingerprint(Long cabinId, CreateBookingRequest r) {
+        return String.join("|", String.valueOf(cabinId), String.valueOf(r.checkIn()),
+                String.valueOf(r.checkOut()), String.valueOf(r.guests()), r.guestName(), r.phone());
     }
 
     private void checkRequest(BookingRequest r) {
