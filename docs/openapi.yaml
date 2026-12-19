@@ -300,6 +300,7 @@ paths:
         required: true
         schema:
           type: string
+          format: date
         example: 2027-01-08
       - name: to
         in: query
@@ -307,6 +308,7 @@ paths:
         required: true
         schema:
           type: string
+          format: date
         example: 2027-01-11
       responses:
         "200":
@@ -465,6 +467,7 @@ components:
         phone:
           type: string
           minLength: 1
+          pattern: "^[0-9+()\\s-]{7,20}$"
       required:
       - checkIn
       - checkOut
