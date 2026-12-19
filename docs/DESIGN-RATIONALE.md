@@ -61,6 +61,8 @@ Pricing sits behind one small interface, `PricingPolicy`, that returns a nightly
 - **In-memory storage:** bookings, keys and history are lost on restart. Keys never expire.
 - **One lock for one process:** several running copies would need a database constraint.
 - **The old `POST` and `PUT` are not guarded:** they can still create overlaps. I kept their contract unchanged on purpose.
+- **Retention is unbounded:** idempotency keys and history events stay in memory for the life of the process. The retention decision is written in the code, and a real deployment would expire keys (for example after 24 hours) and store history in a database.
+- **Phone numbers are returned in booking responses and history events.** The front desk needs them, and the old endpoints already return them. The new endpoint validates the format, but nothing is masked.
 - **History is partial:** events are logged for creation through the new endpoint and for cancellation, but not for `PUT` changes, and old-style bookings have no `CREATED` event.
 
 With more time I would add a database, key expiry, an overlap check on the old endpoints behind a version change, and per-cabin locks.

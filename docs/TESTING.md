@@ -1,6 +1,6 @@
 # Tests note
 
-84 tests, all passing (`mvn test`). The 14 tests that came with the project still pass unchanged.
+88 tests, all passing (`mvn test`). The 14 tests that came with the project still pass unchanged.
 
 ## What is covered
 
@@ -15,6 +15,7 @@
 | Retry safety | 5 (`RetrySafetyTest`) | Same key twice returns `200` with the original booking and `Idempotent-Replayed: true`. Three sends still leave exactly one new booking. A different guest wanting the same dates gets `409`. A refused request creates nothing. A failed attempt does not use up its key. |
 | Concurrency | 2 (`ConcurrentBookingTest`) | 20 threads start together. Identical requests create exactly one booking and everyone gets the same booking id. 20 different guests racing for the same dates produce exactly one booking and 19 `409`s. |
 | Cancel and history | 8 (`CancelKeepsHistoryTest`) | `DELETE` still returns `204` then `404`. The record is kept as `CANCELLED` with its price. History shows `CREATED` then `CANCELLED`. A cancelled booking is hidden from the list and frees its dates. A retry after cancellation replays the original. `PUT` keeps a booking's price. |
+| Error shapes | 4 (`ErrorShapeTest`) | Malformed JSON and a non-numeric id return `400` in the standard error shape. A bad date on an unknown cabin returns `400`, not `404`. An invalid phone number is rejected with field detail. |
 | History endpoint | 7 (`BookingHistoryApiTest`) | `CREATED` then `CANCELLED` in order, with the booking as it was at each point and its price. History is still readable after cancellation. A retry adds no event. `404` for an unknown booking. A seeded booking returns an empty history. The spec documents the endpoint. |
 | Availability (improvement) | 13 (`AvailabilityApiTest`) | Free and clashing ranges, dates only (no guest names), cancelled bookings free their dates, `404` and `400` cases. Five date ranges prove availability and booking always agree. |
 | OpenAPI spec | 4 (`OpenApiSpecTest`) | The new endpoints document every response, the error schema has `code`, and the old paths are still present. |
@@ -26,7 +27,7 @@
 - **The old endpoints are not guarded.** `POST /api/bookings` and `PUT /api/bookings/{id}` still do no overlap check and do not take the booking lock, so they can still create overlapping bookings. I left them alone on purpose, to keep their contract. A race between an old-style call and a new-style call is possible and untested.
 - **`PUT` overwrites are not logged,** and changing a booking's dates through `PUT` does not recalculate its price.
 - **History is partial.** Events are logged when a booking is created through the new endpoint and when it is cancelled. A booking made through the old `POST` has no `CREATED` event, and `PUT` changes are not logged.
-- **Malformed JSON** (for example broken syntax) returns Spring's default error body, not the `ApiError` shape. This is also true of the existing endpoints, and no test covers it.
 - **Guest count is not checked against the cabin's capacity.**
+- **Phone numbers are returned in every booking response** and in each history event. The front desk needs them and the old endpoints already return them. I did not mask them.
 - **The spec tests check that responses and fields exist,** not that every schema detail is accurate.
 - **Availability can go stale.** A guest can book between a check and the booking call. The booking call remains the authority and returns `409`.
