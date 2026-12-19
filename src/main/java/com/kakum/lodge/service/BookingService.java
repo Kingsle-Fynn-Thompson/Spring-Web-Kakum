@@ -143,8 +143,6 @@ public class BookingService {
     }
 
     static BookingResponse toResponse(Booking b) {
-        return new BookingResponse(b.getId(), b.getCabinId(), b.getCheckIn(), b.getCheckOut(),
-                b.getGuests(), b.getGuestName(), b.getPhone(),
-                b.getStatus(), b.getNightlyRate(), b.getTotalPrice());
+        return BookingResponse.from(b);
     }
 }

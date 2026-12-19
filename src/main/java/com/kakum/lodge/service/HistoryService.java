@@ -1,6 +1,7 @@
 package com.kakum.lodge.service;
 
 import com.kakum.lodge.dto.BookingHistoryResponse;
+import com.kakum.lodge.dto.BookingResponse;
 import com.kakum.lodge.exception.NotFoundException;
 import com.kakum.lodge.model.Booking;
 import com.kakum.lodge.repository.BookingEventRepository;
@@ -27,7 +28,7 @@ public class HistoryService {
 
         List<BookingHistoryResponse.Event> list = events.findByBookingId(bookingId).stream()
                 .map(e -> new BookingHistoryResponse.Event(
-                        e.type().name(), e.at(), BookingService.toResponse(e.snapshot())))
+                        e.type().name(), e.at(), BookingResponse.from(e.snapshot())))
                 .toList();
 
         return new BookingHistoryResponse(bookingId, current.getStatus(), list);
