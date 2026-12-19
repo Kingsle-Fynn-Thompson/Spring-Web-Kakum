@@ -7,6 +7,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+/**
+ * Append-only history of booking events. Kept in memory for the life of the process, so it is
+ * lost on restart and grows without limit. A real deployment would store it in a database.
+ */
+
 @Repository
 public class BookingEventRepository {
 

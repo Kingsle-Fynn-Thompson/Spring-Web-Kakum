@@ -40,33 +40,36 @@ class ConcurrentBookingTest {
     // Starts all threads at the same moment and collects each outcome (a result or an exception).
     private List<Object> runInParallel(IntFunction<Object> task) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
-        CountDownLatch ready = new CountDownLatch(THREADS);
-        CountDownLatch go = new CountDownLatch(1);
-        List<Future<Object>> futures = new ArrayList<>();
+        try {
+            CountDownLatch ready = new CountDownLatch(THREADS);
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<Object>> futures = new ArrayList<>();
 
-        for (int i = 0; i < THREADS; i++) {
-            int n = i;
-            Callable<Object> job = () -> {
-                ready.countDown();
-                go.await();
-                try {
-                    return task.apply(n);
-                } catch (Exception e) {
-                    return e;
-                }
-            };
-            futures.add(pool.submit(job));
+            for (int i = 0; i < THREADS; i++) {
+                int n = i;
+                Callable<Object> job = () -> {
+                    ready.countDown();
+                    go.await();
+                    try {
+                        return task.apply(n);
+                    } catch (Exception e) {
+                        return e;
+                    }
+                };
+                futures.add(pool.submit(job));
+            }
+
+            ready.await();
+            go.countDown();
+
+            List<Object> outcomes = new ArrayList<>();
+            for (Future<Object> f : futures) {
+                outcomes.add(f.get(10, TimeUnit.SECONDS));
+            }
+            return outcomes;
+        } finally {
+            pool.shutdownNow();
         }
-
-        ready.await();
-        go.countDown();
-
-        List<Object> outcomes = new ArrayList<>();
-        for (Future<Object> f : futures) {
-            outcomes.add(f.get(10, TimeUnit.SECONDS));
-        }
-        pool.shutdown();
-        return outcomes;
     }
 
     @Test
