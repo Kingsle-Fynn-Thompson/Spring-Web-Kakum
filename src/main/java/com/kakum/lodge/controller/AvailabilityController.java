@@ -1,20 +1,23 @@
 package com.kakum.lodge.controller;
 
+import com.kakum.lodge.dto.ApiError;
 import com.kakum.lodge.dto.AvailabilityResponse;
 import com.kakum.lodge.service.AvailabilityService;
 import io.swagger.v3.oas.annotations.Operation;
-import com.kakum.lodge.dto.ApiError;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
 
 @Tag(name = "Cabin availability", description = "Check dates and price before booking")
 @RestController
@@ -39,10 +42,10 @@ public class AvailabilityController {
     @GetMapping
     public AvailabilityResponse check(
             @PathVariable Long cabinId,
-            @Parameter(description = "Check-in date, like 2027-01-08", required = true, example = "2027-01-08")
-            @RequestParam(required = false) String from,
-            @Parameter(description = "Check-out date, like 2027-01-11", required = true, example = "2027-01-11")
-            @RequestParam(required = false) String to) {
+            @Parameter(description = "Check-in date, like 2027-01-08", example = "2027-01-08")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @Parameter(description = "Check-out date, like 2027-01-11", example = "2027-01-11")
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return service.check(cabinId, from, to);
     }
 }

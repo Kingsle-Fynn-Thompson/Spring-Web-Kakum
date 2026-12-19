@@ -34,4 +34,11 @@ class ErrorShapeTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("'id'")));
     }
+
+    @Test
+    void aBadDateIsReportedBeforeAnUnknownCabin() throws Exception {
+        mockMvc.perform(get("/api/cabins/99/availability")
+                        .param("from", "next friday").param("to", "2027-01-11"))
+                .andExpect(status().isBadRequest());
+    }
 }
