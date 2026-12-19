@@ -41,4 +41,18 @@ class ErrorShapeTest {
                         .param("from", "next friday").param("to", "2027-01-11"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void anInvalidPhoneIsRejectedWithFieldDetail() throws Exception {
+        String body = """
+                {"checkIn":"2027-01-08","checkOut":"2027-01-11","guests":2,
+                 "guestName":"Nana Asante","phone":"abc"}
+                """;
+        mockMvc.perform(post("/api/cabins/3/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", "key-1")
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.phone").exists());
+    }
 }

@@ -23,7 +23,7 @@ class BookingDataTest {
 
     private static java.util.List<String> invalidFields(CreateBookingRequest r) {
         return validator.validate(r).stream()
-                .map(v -> v.getPropertyPath().toString()).toList();
+                .map(v -> v.getPropertyPath().toString()).distinct().toList();
     }
 
     @Test
