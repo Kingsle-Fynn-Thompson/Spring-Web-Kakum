@@ -2,8 +2,8 @@ package com.kakum.lodge.controller;
 
 import com.kakum.lodge.dto.AvailabilityResponse;
 import com.kakum.lodge.service.AvailabilityService;
-import com.kakum.lodge.web.GlobalExceptionHandler.ApiError;
 import io.swagger.v3.oas.annotations.Operation;
+import com.kakum.lodge.dto.ApiError;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

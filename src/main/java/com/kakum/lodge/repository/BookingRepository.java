@@ -1,6 +1,7 @@
 package com.kakum.lodge.repository;
 
 import com.kakum.lodge.model.Booking;
+import com.kakum.lodge.model.BookingStatus;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -10,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
-import com.kakum.lodge.model.BookingStatus;
 
 @Repository
 public class BookingRepository {
@@ -31,6 +31,8 @@ public class BookingRepository {
         return findAll().stream().filter(b -> b.getCabinId().equals(cabinId)).toList();
     }
 
+    // Scans one cabin's bookings on every call, which is fine in memory.
+    // With a database, index (cabin_id, check_in, check_out) for this query.
     public List<Booking> findOverlapping(Long cabinId, LocalDate checkIn, LocalDate checkOut) {
         return findByCabinId(cabinId).stream()
                 .filter(b -> b.getStatus() != BookingStatus.CANCELLED)
